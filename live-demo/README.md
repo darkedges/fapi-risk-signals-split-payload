@@ -25,7 +25,8 @@ All three listen on this machine only. The phone reaches the shop and the issuer
 2. `make shop`, and leave it running.
 3. `make phone`, with the phone connected.
 4. In the wallet's Settings, trust the issuer `http://localhost:18092`.
-5. Open http://localhost:18092 on this computer, press **Add a payment account to the wallet**, then scan the code and enter the number it shows.
+5. On the phone, open http://localhost:18092 in Chrome. Press **Create payment account offer**, note the code, press **Open in the
+   wallet**, and enter the code there.
 6. On the phone, open http://localhost:8770 in Chrome and pay.
 7. Open http://localhost:8771 on this computer to see what the bank saw.
 

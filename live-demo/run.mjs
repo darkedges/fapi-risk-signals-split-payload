@@ -50,7 +50,7 @@ const commands = {
         PAYMENT_BANK_ENCRYPTION_JWK: JSON.stringify({ ...bankEnc.jwk, use: "enc", alg: "ECDH-ES" }),
       },
     });
-    console.log(`Issuer: ${issuer}   (open it here, and press "Add a payment account to the wallet")`);
+    console.log(`Issuer: ${issuer}   (open this in Chrome on the phone to add a payment account)`);
     child.on("exit", (code) => process.exit(code ?? 0));
   },
 
