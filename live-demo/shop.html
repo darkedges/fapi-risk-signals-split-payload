@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example Outdoor Co</title>
+<style>
+  body { font: 17px/1.5 system-ui; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; font-weight: 600; width: 100%; padding: .9rem; border: 0; border-radius: .5rem; background: #0b57d0; color: #fff; }
+  button:disabled { opacity: .5; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f4f4; padding: 1rem; }
+</style>
+</head>
+<body>
+<h1>Example Outdoor Co</h1>
+<p>One pair of boots, <strong>AUD 149.95</strong>. A test shop: no money moves.</p>
+<button id="pay">Pay with your bank's wallet</button>
+<div id="result" role="status"></div>
+<script type="module">
+const button = document.getElementById("pay");
+const result = document.getElementById("result");
+const show = (title, detail) => {
+  const heading = Object.assign(document.createElement("h2"), { textContent: title });
+  const text = Object.assign(document.createElement(typeof detail === "string" ? "p" : "pre"), {
+    textContent: typeof detail === "string" ? detail : JSON.stringify(detail, null, 2),
+  });
+  result.replaceChildren(heading, text);
+};
+const post = async (path, body) => {
+  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+};
+
+if (!("DigitalCredential" in window)) {
+  button.disabled = true;
+  show("This browser can't pay here", "Open this page in Chrome on the Android phone that holds the wallet.");
+}
+
+button.onclick = async () => {
+  button.disabled = true;
+  result.replaceChildren();
+  try {
+    const { id, digital } = await post("/order");
+    const { protocol, data } = await navigator.credentials.get({ digital, mediation: "required" });
+    const paid = await post("/pay", { id, response: { protocol, data: typeof data === "string" ? JSON.parse(data) : data } });
+    show(paid.status === "approved" ? "Paid" : "Declined", { "What the shop got": paid.details, "Bank's authentication code": paid.authentication_code });
+  } catch (error) {
+    show("Not paid", error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
