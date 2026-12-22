@@ -17,6 +17,8 @@ scheme, and the issuing bank. Each shows only what it can decrypt and verify.
 The workflow in `.github/workflows/pages.yml` publishes this folder to GitHub Pages on each
 push to `main` that changes it.
 
+To pay with a real wallet on an Android phone instead, see [`../live-demo`](../live-demo/README.md).
+
 No libraries: JWS, JWE and the Concat KDF are written on WebCrypto, so the page needs
 nothing but a current browser.
 
