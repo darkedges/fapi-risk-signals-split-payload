@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""
+Split-audience payment authorization with risk signals (worked example).
+
+One wallet-signed authorization, four segments, each readable only by its audience:
+
+  routing   in clear        PSP / scheme route to the issuing bank
+  merchant  JWE -> merchant order and delivery data only the merchant needs
+  issuer    JWE -> bank     payer account, SCA evidence        } one JWE to the bank's
+  risk      JWE -> bank     device, network, behaviour signals } shared encryption key
+  escrow    2-of-3 escrow   copy of the risk segment for disputes
+                            (any 2 of bank, scheme, regulator can open it)
+
+The wallet signs a manifest of salted SHA-256 digests, one per segment. The holder
+signature and holder key travel only inside the bank's (and the escrow's) ciphertext,
+never in clear and never to the merchant. The merchant gets the bare manifest plus its
+own segment, and checks integrity through the bank's signed authorization result, which
+commits to the manifest hash.
+
+Demo only: keys are generated per run, Shamir is a few lines of textbook code, and the
+canonical form is sorted, compact JSON (equal to RFC 8785 for the strings and integers
+used here). Requires: pip install jwcrypto
+"""
+
+import base64
+import hashlib
+import json
+import secrets
+import sys
+import uuid
+from datetime import datetime, timezone
+
+from jwcrypto import jwe, jwk, jws
+
+ENC_HEADER = {"alg": "ECDH-ES+A256KW", "enc": "A256GCM", "cty": "application/json"}
+
+
+# --------------------------------------------------------------------------- helpers
+
+def b64u(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def b64u_dec(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def canon(obj) -> bytes:
+    """Canonical JSON: sorted keys, no whitespace, UTF-8. No floats are used."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def digest(obj) -> str:
+    return b64u(hashlib.sha256(canon(obj)).digest())
+
+
+def now() -> int:
+    return int(datetime.now(timezone.utc).timestamp())
+
+
+def ec_key(kid: str) -> jwk.JWK:
+    return jwk.JWK.generate(kty="EC", crv="P-256", kid=kid)
+
+
+def public(key: jwk.JWK) -> jwk.JWK:
+    return jwk.JWK(**key.export_public(as_dict=True))
+
+
+def encrypt_to(pub: jwk.JWK, obj) -> str:
+    hdr = dict(ENC_HEADER, kid=pub.get("kid"))
+    token = jwe.JWE(canon(obj), protected=json.dumps(hdr))
+    token.add_recipient(pub)
+    return token.serialize(compact=True)
+
+
+def decrypt_with(priv: jwk.JWK, token: str):
+    t = jwe.JWE()
+    t.deserialize(token, key=priv)
+    return json.loads(t.payload)
+
+
+def sign(priv: jwk.JWK, obj, typ: str, kid=None) -> str:
+    hdr = {"alg": "ES256", "typ": typ}
+    if kid:
+        hdr["kid"] = kid
+    s = jws.JWS(canon(obj))
+    s.add_signature(priv, None, json.dumps(hdr))
+    return s.serialize(compact=True)
+
+
+def verify(pub: jwk.JWK, token: str):
+    s = jws.JWS()
+    s.deserialize(token)
+    s.verify(pub)
+    return json.loads(s.payload)
+
+
+def protected_header(compact: str) -> dict:
+    return json.loads(b64u_dec(compact.split(".")[0]))
+
+
+# ------------------------------------------------------------ Shamir 2-of-3 over GF(p)
+
+P = 2**521 - 1  # Mersenne prime, larger than a 256-bit key
+
+
+def shamir_split(secret: bytes, n: int, m: int):
+    s = int.from_bytes(secret, "big")
+    coeffs = [s] + [secrets.randbelow(P) for _ in range(m - 1)]
+    shares = []
+    for x in range(1, n + 1):
+        y = sum(c * pow(x, i, P) for i, c in enumerate(coeffs)) % P
+        shares.append({"x": x, "y": format(y, "x")})
+    return shares
+
+
+def shamir_join(shares, m: int, length: int = 32) -> bytes:
+    if len(shares) < m:
+        raise ValueError(f"need {m} shares, got {len(shares)}")
+    pts = [(s["x"], int(s["y"], 16)) for s in shares[:m]]
+    secret = 0
+    for i, (xi, yi) in enumerate(pts):
+        num, den = 1, 1
+        for j, (xj, _) in enumerate(pts):
+            if i != j:
+                num = num * (-xj) % P
+                den = den * (xi - xj) % P
+        secret = (secret + yi * num * pow(den, -1, P)) % P
+    return secret.to_bytes(length, "big")
+
+
+# ------------------------------------------------------------------------- the parties
+
+class Keys:
+    def __init__(self):
+        # Per-user wallet key. Anyone who learns it can link every payment by this user.
+        self.holder = ec_key("holder")  # kid is never published
+        # Merchant's encryption key.
+        self.merchant = ec_key("merchant-example-outdoor-2026")
+        # ONE bank encryption key shared by every customer, so it links no one.
+        self.bank_enc = ec_key("bank-example-enc-2026q4")
+        # Bank's signing key for authorization results.
+        self.bank_sig = ec_key("bank-example-authz-2026q4")
+        # Escrow trustees.
+        self.escrow = {
+            "bank": ec_key("bank-example-escrow-2026"),
+            "scheme": ec_key("scheme-example-escrow-2026"),
+            "regulator": ec_key("regulator-example-escrow-2026"),
+        }
+        # The PSP has its own key, which opens none of the segments.
+        self.psp = ec_key("psp-example-2026")
+
+
+# --------------------------------------------------------------------- sample content
+
+def sample_segments():
+    txn = str(uuid.uuid4())
+    routing = {
+        "txn_id": txn,
+        "iat": now(),
+        "amount": {"value": "149.95", "currency": "AUD"},
+        "payee": {"merchant_id": "MID-4410-0093", "name": "Example Outdoor Co"},
+        "psp": "psp.example",
+        "scheme": "example-scheme",
+        "issuer": {"id": "bank.example", "bin": "456789"},
+        "merchant_nonce": b64u(secrets.token_bytes(16)),
+    }
+    merchant = {
+        "order_ref": "EOC-2026-118842",
+        "items": [{"sku": "TENT-2P-UL", "qty": 1, "price": "149.95"}],
+        "delivery": {
+            "name": "Jordan Example",
+            "street": "1 Example Street",
+            "locality": "Sydney NSW 2000",
+            "country": "AU",
+        },
+        "contact": {"email": "jordan@example.com"},
+        "loyalty_id": "EOC-LOYAL-55120",
+    }
+    issuer = {
+        "payer": {"account_ref": "acct_tok_9f2c1e", "name": "Jordan Example"},
+        "sca": {
+            "method": "wallet",
+            "factors": ["possession:device-key", "inherence:biometric"],
+            "auth_time": now(),
+        },
+        "display_text": "Pay AUD 149.95 to Example Outdoor Co",
+    }
+    risk = {
+        "device": {
+            "wallet_attestation": "strong",
+            "os": "Android 16",
+            "rooted": False,
+            "device_age_days": 412,
+        },
+        "network": {"ip": "203.0.113.24", "geo_country": "AU", "geo_region": "NSW"},
+        "behaviour": {
+            "session_age_s": 95,
+            "payee_first_seen": True,
+            "amount_vs_typical": "above_p90",
+            "biometric_match_score": 97,
+        },
+        "telco": {"sim_swap_days": 210},
+    }
+    return routing, merchant, issuer, risk
+
+
+def salted(name: str, data) -> dict:
+    """A salted segment, so a party holding only the digest can't guess the content."""
+    return {"seg": name, "salt": b64u(secrets.token_bytes(16)), "data": data}
+
+
+# ---------------------------------------------------------------- wallet builds it
+
+def build_credential(keys: Keys, with_escrow: bool = True):
+    routing, merchant_data, issuer_data, risk_data = sample_segments()
+    seg_m = salted("merchant", merchant_data)
+    seg_i = salted("issuer", issuer_data)
+    seg_r = salted("risk", risk_data)
+
+    manifest = {
+        "v": 1,
+        "txn_id": routing["txn_id"],
+        "digests": {
+            "routing": digest(routing),
+            "merchant": digest(seg_m),
+            "issuer": digest(seg_i),
+            "risk": digest(seg_r),
+        },
+    }
+    # Holder signature: no kid in the header, the key itself goes inside the bank's part.
+    manifest_jws = sign(keys.holder, manifest, "payment-manifest+jws")
+    holder_jwk = keys.holder.export_public(as_dict=True)
+    holder_jwk.pop("kid", None)
+
+    cred = {
+        "typ": "payment-authorization-split/v0",
+        "routing": routing,
+        # Merchant: its segment and the bare manifest. No holder signature, no holder key.
+        "merchant": encrypt_to(public(keys.merchant), {"segment": seg_m, "manifest": manifest}),
+        # Bank: payer + SCA, risk signals, signed manifest, holder key.
+        "issuer": encrypt_to(
+            public(keys.bank_enc),
+            {"segments": [seg_i, seg_r], "manifest_jws": manifest_jws, "holder_jwk": holder_jwk},
+        ),
+    }
+
+    if with_escrow:
+        k = secrets.token_bytes(32)
+        dir_key = jwk.JWK(kty="oct", k=b64u(k))
+        body = jwe.JWE(
+            canon({"segment": seg_r, "manifest_jws": manifest_jws, "holder_jwk": holder_jwk}),
+            protected=json.dumps({"alg": "dir", "enc": "A256GCM", "cty": "application/json"}),
+        )
+        body.add_recipient(dir_key)
+        shares = shamir_split(k, n=3, m=2)
+        cred["escrow"] = {
+            "policy": "shamir-2-of-3",
+            "ciphertext": body.serialize(compact=True),
+            "shares": {
+                name: encrypt_to(public(keys.escrow[name]), share)
+                for name, share in zip(["bank", "scheme", "regulator"], shares)
+            },
+        }
+    return cred
+
+
+# -------------------------------------------------------------- each party's checks
+
+def bank_process(keys: Keys, cred) -> tuple[dict, str]:
+    part = decrypt_with(keys.bank_enc, cred["issuer"])
+    holder = jwk.JWK(**part["holder_jwk"])
+    manifest = verify(holder, part["manifest_jws"])
+    # In production the bank looks the holder key up against the account it enrolled.
+    d = manifest["digests"]
+    if digest(cred["routing"]) != d["routing"]:
+        raise ValueError("routing data does not match what the payer signed")
+    for seg in part["segments"]:
+        if digest(seg) != d[seg["seg"]]:
+            raise ValueError(f"{seg['seg']} segment does not match the signed manifest")
+    result = {
+        "txn_id": manifest["txn_id"],
+        "manifest_hash": digest(manifest),
+        "result": "approved",
+        "auth_code": "A7Q2K9",
+        "iat": now(),
+    }
+    return part, sign(keys.bank_sig, result, "payment-authz-result+jws", kid=keys.bank_sig.get("kid"))
+
+
+def merchant_process(keys: Keys, cred, bank_result_jws: str) -> dict:
+    part = decrypt_with(keys.merchant, cred["merchant"])
+    manifest, seg = part["manifest"], part["segment"]
+    if digest(seg) != manifest["digests"]["merchant"]:
+        raise ValueError("merchant segment does not match the manifest")
+    if digest(cred["routing"]) != manifest["digests"]["routing"]:
+        raise ValueError("routing data does not match the manifest")
+    result = verify(public(keys.bank_sig), bank_result_jws)
+    if result["manifest_hash"] != digest(manifest):
+        raise ValueError("the bank approved a different manifest")
+    return {"segment": seg, "manifest": manifest, "bank_result": result}
+
+
+def psp_process(cred) -> dict:
+    r = cred["routing"]
+    return {"route_to": r["issuer"]["id"], "bin": r["issuer"]["bin"], "amount": r["amount"],
+            "payee": r["payee"]["merchant_id"]}
+
+
+def escrow_open(keys: Keys, cred, trustees):
+    shares = [decrypt_with(keys.escrow[t], cred["escrow"]["shares"][t]) for t in trustees]
+    k = shamir_join(shares, m=2)
+    t = jwe.JWE()
+    t.deserialize(cred["escrow"]["ciphertext"], key=jwk.JWK(kty="oct", k=b64u(k)))
+    part = json.loads(t.payload)
+    manifest = verify(jwk.JWK(**part["holder_jwk"]), part["manifest_jws"])
+    if digest(part["segment"]) != manifest["digests"]["risk"]:
+        raise ValueError("escrowed risk segment does not match the signed manifest")
+    return part["segment"]["data"]
+
+
+# --------------------------------------------------------------------------- the demo
+
+def expect_fail(label, fn):
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001  (any failure is the point)
+        print(f"  BLOCKED  {label}: {type(e).__name__}: {str(e)[:70]}")
+        return
+    print(f"  !!! UNEXPECTED SUCCESS: {label}")
+    sys.exit(1)
+
+
+def main(out_dir=None):
+    keys = Keys()
+    cred = build_credential(keys)
+
+    print("== Credential as it travels ==")
+    print("  routing (clear):", json.dumps(cred["routing"])[:110], "...")
+    for name in ("merchant", "issuer"):
+        print(f"  {name} JWE header:", protected_header(cred[name]))
+    print("  escrow ciphertext header:", protected_header(cred["escrow"]["ciphertext"]))
+    print("  (no holder kid or holder key anywhere in clear; epk is fresh per message)")
+
+    print("\n== PSP / scheme: routes on clear data only ==")
+    print("  ", psp_process(cred))
+    expect_fail("PSP opens merchant segment", lambda: decrypt_with(keys.psp, cred["merchant"]))
+    expect_fail("PSP opens bank segment", lambda: decrypt_with(keys.psp, cred["issuer"]))
+
+    print("\n== Issuing bank: verifies holder signature and its segments ==")
+    bank_part, bank_result = bank_process(keys, cred)
+    for seg in bank_part["segments"]:
+        print(f"  OK  {seg['seg']}: {json.dumps(seg['data'])[:90]} ...")
+    print("  OK  signed authorization result:", verify(public(keys.bank_sig), bank_result)["result"])
+    expect_fail("bank opens merchant segment", lambda: decrypt_with(keys.bank_enc, cred["merchant"]))
+
+    print("\n== Merchant: checks its segment via the bank's signed result ==")
+    m = merchant_process(keys, cred, bank_result)
+    print("  OK  merchant segment:", json.dumps(m["segment"]["data"])[:90], "...")
+    print("  OK  bank approved manifest", m["bank_result"]["manifest_hash"][:16], "...")
+    print("  merchant sees only digests of the bank's parts:",
+          {k: v[:12] + "..." for k, v in m["manifest"]["digests"].items() if k in ("issuer", "risk")})
+    expect_fail("merchant opens bank segment", lambda: decrypt_with(keys.merchant, cred["issuer"]))
+
+    print("\n== Tampering ==")
+    t1 = json.loads(json.dumps(cred))
+    t1["routing"]["amount"]["value"] = "1499.95"
+    expect_fail("PSP raises the amount in clear", lambda: bank_process(keys, t1))
+    other = build_credential(keys, with_escrow=False)
+    t2 = dict(cred, merchant=other["merchant"])
+    expect_fail("merchant segment swapped from another payment",
+                lambda: merchant_process(keys, t2, bank_result))
+    # Anyone can encrypt to the merchant's public key, so a forged segment with a
+    # made-up manifest must still fail: the bank never approved that manifest.
+    fake_seg = salted("merchant", dict(m["segment"]["data"], delivery={"name": "Mallory"}))
+    fake_manifest = json.loads(json.dumps(m["manifest"]))
+    fake_manifest["digests"]["merchant"] = digest(fake_seg)
+    t3 = dict(cred, merchant=encrypt_to(public(keys.merchant),
+                                        {"segment": fake_seg, "manifest": fake_manifest}))
+    expect_fail("PSP forges a merchant segment to the merchant's public key",
+                lambda: merchant_process(keys, t3, bank_result))
+    _, other_result = bank_process(keys, other)
+    expect_fail("bank result from another payment", lambda: merchant_process(keys, cred, other_result))
+
+    print("\n== Dispute escrow (any 2 of bank, scheme, regulator) ==")
+    expect_fail("scheme alone opens escrow", lambda: escrow_open(keys, cred, ["scheme"]))
+    data = escrow_open(keys, cred, ["scheme", "regulator"])
+    print("  OK  scheme + regulator recovered risk signals, holder signature verified:")
+    print("     ", json.dumps(data)[:100], "...")
+    data2 = escrow_open(keys, cred, ["bank", "regulator"])
+    assert data2 == data
+    print("  OK  bank + regulator recover the same signals")
+
+    if out_dir:
+        with open(f"{out_dir}/sample-credential.json", "w") as f:
+            json.dump(cred, f, indent=2)
+        print(f"\nSample credential written to {out_dir}/sample-credential.json")
+    print("\nAll checks passed.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else None)
