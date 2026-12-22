@@ -1,2 +1,5 @@
 # The live demo's private keys, made on first use.
 live-demo/.keys/
+# The video, and everything filmed for it.
+live-demo/video/out/
+live-demo/video/node_modules/
