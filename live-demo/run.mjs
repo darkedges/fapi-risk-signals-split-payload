@@ -6,12 +6,14 @@ import { join, resolve } from "node:path";
 import { bankKeys, here } from "./lib.mjs";
 import { CUSTOMERS, startBank } from "./bank.mjs";
 import { startCarrier } from "./carrier.mjs";
+import { startPsp } from "./psp.mjs";
 import { startShop } from "./shop.mjs";
 
 const env = process.env;
 const SHOP_PORT = Number(env.SHOP_PORT ?? 8770);
 const BANK_PORT = Number(env.BANK_PORT ?? 8771);
 const CARRIER_PORT = Number(env.CARRIER_PORT ?? 8772);
+const PSP_PORT = Number(env.PSP_PORT ?? 8773);
 const ISSUER_PORT = Number(env.ISSUER_PORT ?? 18092);
 const issuer = `http://localhost:${ISSUER_PORT}`;
 const beside = (name) => resolve(here, "..", "..", name);
@@ -29,11 +31,13 @@ const commands = {
     const carrier = { url: `http://localhost:${CARRIER_PORT}`, token: crypto.randomUUID() };
     await startCarrier({ port: CARRIER_PORT, token: carrier.token, numbers: Object.values(CUSTOMERS).map((c) => c.phoneNumber) });
     await startBank({ port: BANK_PORT, issuer, carrier });
-    await startShop({ port: SHOP_PORT, bank: `http://localhost:${BANK_PORT}`, issuer, merchant: JSON.parse(readFileSync(file, "utf8")) });
+    await startPsp({ port: PSP_PORT, banks: { "bank.example": `http://localhost:${BANK_PORT}` } });
+    await startShop({ port: SHOP_PORT, psp: `http://localhost:${PSP_PORT}`, bank: `http://localhost:${BANK_PORT}`, issuer, merchant: JSON.parse(readFileSync(file, "utf8")) });
     console.log(`Shop:  http://localhost:${SHOP_PORT}   (open this in Chrome on the phone, after \`make phone\`)`);
+    console.log(`PSP:   http://localhost:${PSP_PORT}   (everything the PSP can read)`);
     console.log(`Bank:  http://localhost:${BANK_PORT}   (what only the bank sees)`);
     console.log(`Phone company: ${carrier.url}   (pretend the customer's number moved to a new SIM)`);
-    console.log("Ctrl+C stops all three.");
+    console.log("Ctrl+C stops them all.");
   },
 
   /** The issuer of the payment account: spring-boot-oid4vci's demo issuer, given this bank's public key and the wallet app it may trust. */
