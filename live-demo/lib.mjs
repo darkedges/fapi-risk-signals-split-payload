@@ -32,6 +32,14 @@ export async function bankKeys(file = join(here, ".keys", "bank.json")) {
   return { bankEnc: await importKey(stored.enc, "enc"), bankAuthz: await importKey(stored.authz, "sig") };
 }
 
+/** A refusal with its own status and JSON body. */
+export class HttpError extends Error {
+  constructor(status, body) {
+    super(body.message);
+    Object.assign(this, { status, body });
+  }
+}
+
 /** Serves `routes` ("GET /path") on this machine only. A handler returns an object for JSON, or a string for HTML. */
 export function serve(port, routes) {
   const server = createServer(async (req, res) => {
@@ -48,12 +56,12 @@ export function serve(port, routes) {
         if ((size += chunk.length) > MAX_BODY) return send(413, "text/plain", "Too large");
         chunks.push(chunk);
       }
-      const result = await handler(size ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined);
+      const result = await handler(size ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined, req);
       if (typeof result === "string") send(200, "text/html; charset=utf-8", result);
       else send(200, "application/json", JSON.stringify(result));
     } catch (e) {
       console.log("refused:", e.message);
-      send(400, "application/json", JSON.stringify({ error: e.message }));
+      send(e.status ?? 400, "application/json", JSON.stringify(e.body ?? { error: e.message }));
     }
   });
   return new Promise((resolve, reject) => {

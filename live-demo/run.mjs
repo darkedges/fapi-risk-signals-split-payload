@@ -4,12 +4,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { bankKeys, here } from "./lib.mjs";
-import { startBank } from "./bank.mjs";
+import { CUSTOMERS, startBank } from "./bank.mjs";
+import { startCarrier } from "./carrier.mjs";
 import { startShop } from "./shop.mjs";
 
 const env = process.env;
 const SHOP_PORT = Number(env.SHOP_PORT ?? 8770);
 const BANK_PORT = Number(env.BANK_PORT ?? 8771);
+const CARRIER_PORT = Number(env.CARRIER_PORT ?? 8772);
 const ISSUER_PORT = Number(env.ISSUER_PORT ?? 18092);
 const issuer = `http://localhost:${ISSUER_PORT}`;
 const beside = (name) => resolve(here, "..", "..", name);
@@ -24,11 +26,14 @@ const commands = {
   async shop() {
     const file = need(resolve(env.MERCHANT_FILE ?? join(beside("oid4vci-wallet"), "payment-test", "merchant.json")),
       "Run `make payment-test-merchant` in oid4vci-wallet, or set MERCHANT_FILE.");
-    await startBank({ port: BANK_PORT, issuer });
+    const carrier = { url: `http://localhost:${CARRIER_PORT}`, token: crypto.randomUUID() };
+    await startCarrier({ port: CARRIER_PORT, token: carrier.token, numbers: Object.values(CUSTOMERS).map((c) => c.phoneNumber) });
+    await startBank({ port: BANK_PORT, issuer, carrier });
     await startShop({ port: SHOP_PORT, bank: `http://localhost:${BANK_PORT}`, issuer, merchant: JSON.parse(readFileSync(file, "utf8")) });
     console.log(`Shop:  http://localhost:${SHOP_PORT}   (open this in Chrome on the phone, after \`make phone\`)`);
     console.log(`Bank:  http://localhost:${BANK_PORT}   (what only the bank sees)`);
-    console.log("Ctrl+C stops both.");
+    console.log(`Phone company: ${carrier.url}   (pretend the customer's number moved to a new SIM)`);
+    console.log("Ctrl+C stops all three.");
   },
 
   /** The issuer of the payment account: spring-boot-oid4vci's demo issuer, given this bank's public key and the wallet app it may trust. */

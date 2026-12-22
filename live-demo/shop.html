@@ -45,7 +45,8 @@ button.onclick = async () => {
     const { id, digital } = await post("/order");
     const { protocol, data } = await navigator.credentials.get({ digital, mediation: "required" });
     const paid = await post("/pay", { id, response: { protocol, data: typeof data === "string" ? JSON.parse(data) : data } });
-    show(paid.status === "approved" ? "Paid" : "Declined", { "What the shop got": paid.details, "Bank's authentication code": paid.authentication_code });
+    if (paid.status !== "approved") return show("Declined", "Your bank declined this payment. Ask your bank why.");
+    show("Paid", { "What the shop got": paid.details, "Bank's authentication code": paid.authentication_code });
   } catch (error) {
     show("Not paid", error.message);
   } finally {
