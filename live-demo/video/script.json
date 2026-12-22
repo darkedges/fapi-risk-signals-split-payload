@@ -4,6 +4,7 @@
   "language": "b",
   "speed": 1.05,
   "pause": 0.3,
+  "section_pause": 1,
   "cues": [
     { "id": "title", "text": "This is a payment approved in the wallet on your own phone. The shop learns where to deliver. The bank learns who is paying. Neither sees the other's part." },
     { "id": "offer", "heading": "1. Add a payment account", "points": ["The bank's page makes an offer", "A one-time code goes with it"], "text": "First, the customer adds their bank account. The bank's page creates an offer, and a one-time code." },
@@ -15,7 +16,7 @@
     { "id": "review", "heading": "2. Pay with one fingerprint", "points": ["Who is paid, and how much", "Who will see what"], "text": "The wallet shows who is being paid, how much, and what each side will see." },
     { "id": "approve", "heading": "2. Pay with one fingerprint", "points": ["One fingerprint, for this payment only"], "text": "One fingerprint approves exactly this payment. Change the amount or the shop, and the approval is worthless." },
     { "id": "paid", "heading": "2. Pay with one fingerprint", "points": ["The shop gets the delivery details", "And the bank's confirmation", "Never the account"], "text": "Paid. The shop gets the delivery details, and the bank's confirmation. It never gets the account." },
-    { "id": "split", "text": "How does that work? The wallet seals its answer in separate parts. The shop can open one, and the bank another. The payment processor, in the middle, can open neither." },
+    { "id": "split", "heading": "3. Sealed in separate parts", "text": "How does that work? The wallet seals its answer in separate parts. The shop can open one, and the bank another. The payment processor, in the middle, can open neither." },
     { "id": "psp", "heading": "3. What the processor sees", "text": "This is everything the processor can read. The amount, the shop, and which bank to ask. The rest is sealed." },
     { "id": "bank", "heading": "3. What the bank sees", "text": "The bank sees the account, how the customer approved, and facts about the phone. It never sees the delivery details." },
     { "id": "checks", "heading": "3. What the bank sees", "text": "And before it says yes, it checks the account, the amount, the shop and the signature." },

@@ -95,12 +95,15 @@ async function draw(name, body) {
 
 // ---------------------------------------------------------------- one part per cue
 const ENCODE = ["-an", "-r", String(FPS), "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"];
+const section = (cue) => cue.heading?.[0]; // the number its heading starts with
 const times = [];
 let clock = 0;
 for (const [i, cue] of script.cues.entries()) {
   const shot = SHOTS[cue.id];
   const spoken = wavSeconds(join(out, "voice", `${cue.id}.wav`));
-  const frames = Math.ceil((spoken + (i === script.cues.length - 1 ? 1.2 : script.pause)) * FPS);
+  const next = script.cues[i + 1];
+  const pause = !next ? 1.2 : section(next) === section(cue) ? script.pause : script.section_pause;
+  const frames = Math.ceil((spoken + pause) * FPS);
   const seconds = frames / FPS;
   times.push({ cue, start: clock, spoken, seconds });
   clock += seconds;

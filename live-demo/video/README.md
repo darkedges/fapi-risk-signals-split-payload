@@ -1,7 +1,7 @@
 # The demo video
 
 A two-minute video with a voice-over: add an account, pay, see what each side can read, a SIM swap, and a dispute. The words are in `script.json`.
-Each picture or clip lasts exactly as long as the words over it, so there is nothing to trim. Everything made goes in `out/`, which isn't committed.
+Each picture or clip lasts as long as the words over it, plus `pause`, or `section_pause` before a new section, so there is nothing to trim. Everything made goes in `out/`, which isn't committed.
 
 ## You need
 
