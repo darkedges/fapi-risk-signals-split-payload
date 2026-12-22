@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import * as P from "../wallet-demo/protocol.js";
-import { startDemo } from "./harness.mjs";
+import { post, startDemo } from "./harness.mjs";
 
 let demo;
 before(async () => { demo = await startDemo(); });
@@ -146,4 +146,42 @@ test("13. After a SIM swap the bank declines, and the shop isn't told why", asyn
   assert.match((await demo.lastPayment()).risk["from the phone company"], /^new SIM/);
   await demo.pretendSwap(false);
   assert.equal((await demo.pay(await demo.answer(await demo.newOrder()))).status, "approved");
+});
+
+/** The sealed copy the PSP keeps of the last payment. */
+const lastSealed = async () => (await (await fetch(`${demo.psp}/sealed`)).json())[0];
+const dispute = async (id, ...trustees) => (await post(`${demo.disputes}/open`, { id, trustees })).body;
+
+test("14. In a dispute, any two trustees can show what the payer approved", async () => {
+  const sent = await demo.answer(await demo.newOrder());
+  await demo.pay(sent);
+  const { id } = await lastSealed();
+  for (const pair of [["bank", "scheme"], ["scheme", "regulator"], ["regulator", "bank"]]) {
+    const evidence = await dispute(id, ...pair);
+    assert.equal(evidence.approved.amount, "AUD 149.95");
+    assert.equal(evidence.approved.payee, "Example Outdoor Co");
+    assert.equal(evidence.authentication_code, sent.debug.kb.jti);
+    assert.deepEqual(evidence.risk, sent.debug.segR.data);
+  }
+});
+
+test("15. No trustee can open a sealed copy alone, and neither can the PSP that keeps it", async () => {
+  const sent = await demo.answer(await demo.newOrder());
+  await demo.pay(sent);
+  const kept = await lastSealed();
+  for (const one of ["bank", "scheme", "regulator"]) {
+    assert.match((await dispute(kept.id, one)).error, /need 2 shares/);
+    assert.match((await dispute(kept.id, one, one)).error, /need 2 shares/);
+  }
+  for (const share of Object.values(kept.escrow.shares)) await assert.rejects(P.decryptWith(demo.keys.psp, share), /wrong key/);
+  const readable = JSON.stringify([kept, P.jweHeader(kept.escrow.ciphertext), Object.values(kept.escrow.shares).map(P.jweHeader)]);
+  for (const secret of secrets(sent)) assert.ok(!readable.includes(secret), secret);
+});
+
+test("16. A sealed copy can't be passed off as evidence of another payment", async () => {
+  let first;
+  demo.wire.out = (forward) => { first ??= forward.escrow; return { ...forward, escrow: first }; };
+  await demo.pay(await demo.answer(await demo.newOrder()));
+  await demo.pay(await demo.answer(await demo.newOrder()));
+  assert.match((await dispute((await lastSealed()).id, "bank", "scheme")).error, /of another payment/);
 });
