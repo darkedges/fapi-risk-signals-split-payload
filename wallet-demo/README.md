@@ -7,6 +7,12 @@ scheme, and the issuing bank. Each shows only what it can decrypt and verify.
 
 - `standalone.html`: the whole demo in one file. Open it from disk, or on GitHub Pages.
 - `index.html`: sends the Pages site's front page to `standalone.html`.
+- `protocol.js`: the protocol code that `standalone.html` inlines, as an ES module. It is the
+  reference for a port to another language, such as the Android wallet's Kotlin.
+- `test/run.mjs`: the whole flow and all tamper cases in Node 20+. `node test/run.mjs out.json`
+  also exports the request, response, bank JWE, result and the test keys to open them.
+- `test/interop.py`: checks that export with jwcrypto, an independent JOSE library
+  (`pip install jwcrypto`, then `python3 -I test/interop.py out.json`).
 
 The workflow in `.github/workflows/pages.yml` publishes this folder to GitHub Pages on each
 push to `main` that changes it.
