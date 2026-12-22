@@ -1,0 +1,30 @@
+{
+  "title": "Pay with one fingerprint",
+  "voice": "bf_emma",
+  "language": "b",
+  "speed": 1.05,
+  "pause": 0.3,
+  "cues": [
+    { "id": "title", "text": "This is a payment approved in the wallet on your own phone. The shop learns where to deliver. The bank learns who is paying. Neither sees the other's part." },
+    { "id": "offer", "heading": "1. Add a payment account", "points": ["The bank's page makes an offer", "A one-time code goes with it"], "text": "First, the customer adds their bank account. The bank's page creates an offer, and a one-time code." },
+    { "id": "code", "heading": "1. Add a payment account", "points": ["The wallet opens the offer", "The customer enters the code"], "text": "The wallet opens the offer, and the customer enters the code." },
+    { "id": "refused", "heading": "1. Add a payment account", "points": ["The payment key must stay in secure hardware", "An emulator has none, so it is refused"], "text": "The account needs a payment key, locked in the phone's secure hardware. We're recording on an emulator, which has none, so it's refused. That's the design working." },
+    { "id": "account", "heading": "1. Add a payment account", "points": ["A test account, loaded for this recording", "On a real phone, this step succeeds"], "text": "On a real phone, that step succeeds. From here, we use a test account, loaded for this recording." },
+    { "id": "shop", "heading": "2. Pay with one fingerprint", "points": ["An ordinary web shop, in Chrome"], "text": "Now to the shop. One pair of boots, and the customer presses pay." },
+    { "id": "sheet", "heading": "2. Pay with one fingerprint", "points": ["Chrome finds the account in the wallet", "No card number to type"], "text": "Chrome finds the account in the wallet. There's no card number to type." },
+    { "id": "review", "heading": "2. Pay with one fingerprint", "points": ["Who is paid, and how much", "Who will see what"], "text": "The wallet shows who is being paid, how much, and what each side will see." },
+    { "id": "approve", "heading": "2. Pay with one fingerprint", "points": ["One fingerprint, for this payment only"], "text": "One fingerprint approves exactly this payment. Change the amount or the shop, and the approval is worthless." },
+    { "id": "paid", "heading": "2. Pay with one fingerprint", "points": ["The shop gets the delivery details", "And the bank's confirmation", "Never the account"], "text": "Paid. The shop gets the delivery details, and the bank's confirmation. It never gets the account." },
+    { "id": "split", "text": "How does that work? The wallet seals its answer in separate parts. The shop can open one, and the bank another. The payment processor, in the middle, can open neither." },
+    { "id": "psp", "heading": "3. What the processor sees", "text": "This is everything the processor can read. The amount, the shop, and which bank to ask. The rest is sealed." },
+    { "id": "bank", "heading": "3. What the bank sees", "text": "The bank sees the account, how the customer approved, and facts about the phone. It never sees the delivery details." },
+    { "id": "checks", "heading": "3. What the bank sees", "text": "And before it says yes, it checks the account, the amount, the shop and the signature." },
+    { "id": "swap", "heading": "4. A stolen phone number", "text": "Now, something goes wrong. A thief talks the phone company into moving the customer's number to a new SIM card. We'll pretend that just happened." },
+    { "id": "again", "heading": "4. A stolen phone number", "points": ["Same phone, same fingerprint", "The bank also asks the phone company"], "text": "The next payment looks perfect. The right phone, and the right fingerprint. But before it answers, the bank asks the phone company." },
+    { "id": "declined", "heading": "4. A stolen phone number", "points": ["Declined", "The shop isn't told why"], "text": "Declined. The shop isn't told why." },
+    { "id": "reason", "heading": "4. A stolen phone number", "text": "Only the bank knows the reason: a recent SIM swap." },
+    { "id": "one", "heading": "5. A dispute", "text": "Last, a dispute. Every payment leaves a sealed copy, and the bank, the payment scheme and the regulator each hold a share of its key. One of them alone opens nothing." },
+    { "id": "two", "heading": "5. A dispute", "text": "Any two together can open it, and see exactly what the customer approved." },
+    { "id": "close", "text": "One fingerprint. Each side sees only its own part. A SIM swap stops the next payment. And in a dispute, there's evidence, which nobody can open alone. This is a demonstration, and no real money moves." }
+  ]
+}
