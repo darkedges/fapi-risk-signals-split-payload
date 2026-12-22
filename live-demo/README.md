@@ -8,9 +8,10 @@ through the Digital Credentials API. The shop and the bank are small servers, so
 |---|---|---|
 | Shop | http://localhost:8770 | Its signing key and certificate, and a new response key for each order |
 | Bank | http://localhost:8771 | The key payments are encrypted to, and the key that signs its results |
+| Phone company | http://localhost:8772 | Whether the customer's number moved to a new SIM. A stand-in |
 | Issuer | http://localhost:18092 | Puts the payment account in the wallet |
 
-All three listen on this machine only. The phone reaches the shop and the issuer over adb.
+All of them listen on this machine only. The phone reaches the shop and the issuer over adb.
 
 ## You need
 
@@ -29,6 +30,7 @@ All three listen on this machine only. The phone reaches the shop and the issuer
    wallet**, and enter the code there.
 6. On the phone, open http://localhost:8770 in Chrome and pay.
 7. Open http://localhost:8771 on this computer to see what the bank saw.
+8. Open http://localhost:8772 on this computer, press **Move to a new SIM now**, and pay again. The bank declines. **Undo** puts it back.
 
 `make test` checks everything that doesn't need a phone.
 
@@ -37,7 +39,24 @@ All three listen on this machine only. The phone reaches the shop and the issuer
 - The request carries the shop's certificate (`x5c`), an expiry, and the address it is really served from.
 - It asks for no escrow (EXT-4), because nothing yet tells a real wallet where to find the trustees' keys.
 - The bank also checks who issued the account, its type and its expiry, and gets the issuer's key from the issuer.
-- Risk signals are only what the wallet really knows: the Android version and how its key is protected.
+- Risk signals from the wallet are only what it really knows: the Android version and how its key is protected.
+- The bank gets one more signal itself, from the phone company. See below.
+
+## The SIM check
+
+Thieves move a victim's number to their own SIM to take over accounts, so a recent swap is a warning. The bank asks the phone company,
+because whoever controls a phone also controls what its wallet says.
+
+- **API:** `POST /sim-swap/v2/check` of the [CAMARA SIM Swap API](https://github.com/camaraproject/SimSwap) (release r4.3), which phone
+  companies offer. The stand-in answers the same request, errors included, but takes a plain token instead of OpenID Connect.
+- **What is asked:** only whether the SIM changed in the last 7 days, with the number from the bank's own records. It is asked only after
+  the payment's signatures check out.
+- **What happens:** after a swap, or if the phone company can't be asked, the bank signs a result of `declined`. The shop sees no reason,
+  and neither shop nor wallet learns that a check was made.
+- **Law:** a swap record is personal data. The API needs the customer's own authorization wherever they have the right to opt out, and
+  the demo doesn't show that step.
+
+A real bank would weigh this with other signals, and might ask the customer to confirm another way instead of declining.
 
 ## Limits
 

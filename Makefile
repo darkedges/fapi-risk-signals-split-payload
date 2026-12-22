@@ -4,7 +4,7 @@
 help:
 	@echo make issuer - run the demo issuer that puts a payment account in the wallet
 	@echo make phone  - let the phone connected by adb reach the shop and the issuer
-	@echo make shop   - run the shop and the bank
+	@echo make shop   - run the shop, the bank and a stand-in phone company
 	@echo make test   - run every check in Node
 
 issuer:

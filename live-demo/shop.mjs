@@ -45,6 +45,7 @@ export async function startShop({ port, bank, issuer, merchant }) {
     const answer = await call(`${bank}/authorize`, forward);
     const { keys: [jwk] } = await call(`${bank}/jwks`);
     const result = await P.merchantVerifyResult({ bankAuthz: { jwk } }, pending.ctx, received, answer.result);
+    if (result.status !== "approved") return { status: result.status };
     return { status: result.status, authentication_code: result.authentication_code, details: received.segM.data };
   }
 
