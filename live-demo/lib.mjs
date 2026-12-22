@@ -70,4 +70,15 @@ export function serve(port, routes) {
   });
 }
 
+/** Calls another party, passing on its reason if it refuses. */
+export async function call(url, body, who) {
+  let response;
+  try { response = await fetch(url, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch {
+    throw new Error(`${who} cannot be reached`);
+  }
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+}
+
 export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

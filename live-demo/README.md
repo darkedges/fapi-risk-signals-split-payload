@@ -1,12 +1,13 @@
 # Live demo: a real wallet pays in Chrome
 
 The browser demo in `../wallet-demo` plays every party on one page. Here the wallet is real: an app on an Android phone, asked by Chrome
-through the Digital Credentials API. The shop and the bank are small servers, so their private keys are never in the browser. They reuse
+through the Digital Credentials API. The shop, the PSP and the bank are small servers, so their private keys are never in the browser. They reuse
 `../wallet-demo/protocol.js` unchanged and need Node 24 and nothing else.
 
 | Part | Address | Holds |
 |---|---|---|
 | Shop | http://localhost:8770 | Its signing key and certificate, and a new response key for each order |
+| PSP | http://localhost:8773 | Nothing secret: it routes on what is in clear |
 | Bank | http://localhost:8771 | The key payments are encrypted to, and the key that signs its results |
 | Phone company | http://localhost:8772 | Whether the customer's number moved to a new SIM. A stand-in |
 | Issuer | http://localhost:18092 | Puts the payment account in the wallet |
@@ -29,7 +30,8 @@ All of them listen on this machine only. The phone reaches the shop and the issu
 5. On the phone, open http://localhost:18092 in Chrome. Press **Create payment account offer**, note the code, press **Open in the
    wallet**, and enter the code there.
 6. On the phone, open http://localhost:8770 in Chrome and pay.
-7. Open http://localhost:8771 on this computer to see what the bank saw.
+7. Open http://localhost:8771 on this computer to see what the bank saw, and http://localhost:8773 for the little the
+   PSP saw.
 8. Open http://localhost:8772 on this computer, press **Move to a new SIM now**, and pay again. The bank declines. **Undo** puts it back.
 
 `make test` checks everything that doesn't need a phone.
@@ -41,6 +43,33 @@ All of them listen on this machine only. The phone reaches the shop and the issu
 - The bank also checks who issued the account, its type and its expiry, and gets the issuer's key from the issuer.
 - Risk signals from the wallet are only what it really knows: the Android version and how its key is protected.
 - The bank gets one more signal itself, from the phone company. See below.
+
+## What is proved
+
+`make prove` checks each promise of the design against running servers, with the wallet half of `protocol.js` paying.
+
+| # | Use case |
+|---|---|
+| 1 | A shopper pays, and the bank approves exactly the amount and payee they saw |
+| 2 | The shop gets the delivery details, and nothing about the account, the signature or the risk |
+| 3 | The bank gets the account and the risk signals, and none of the delivery details |
+| 4 | The PSP can route the payment, and read nothing about the payer |
+| 5 | Neither the shop nor the PSP can tell that two payments came from the same person |
+| 6 | A PSP that raises the amount or changes the payee is refused |
+| 7 | A PSP can't turn a declined payment into an approved one |
+| 8 | An approval can't be used twice, or for another payment |
+| 9 | Another shop can't use a payment made to this one |
+| 10 | Delivery details that the payer didn't approve are refused, even with a real approval |
+| 11 | Risk signals changed after the payer approved are refused |
+| 12 | A copied account is useless without the phone's key |
+| 13 | After a SIM swap the bank declines, and the shop isn't told why |
+
+**Not proved here**
+- **Disputes (EXT-4).** Opening the escrow with two of three trustees works in `../wallet-demo/test/run.mjs`, but the real wallet doesn't
+  make an escrow.
+- **5 covers only what the payment itself carries.** A shop that asks for an address or email knows who that is, and a website can
+  recognize a browser in other ways.
+- **That risk signals are true.** The wallet reports its own, so a changed wallet could lie. See issue #4.
 
 ## The SIM check
 
