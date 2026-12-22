@@ -9,6 +9,7 @@ through the Digital Credentials API. The shop, the PSP and the bank are small se
 | Shop | http://localhost:8770 | Its signing key and certificate, and a new response key for each order |
 | PSP | http://localhost:8773 | Nothing secret: it routes on what is in clear |
 | Bank | http://localhost:8771 | The key payments are encrypted to, and the key that signs its results |
+| Disputes | http://localhost:8775 | The three trustees' keys. Really three organizations; the demo plays all of them |
 | Phone company | http://localhost:8772 | Whether the customer's number moved to a new SIM. A stand-in |
 | Issuer | http://localhost:18092 | Puts the payment account in the wallet |
 
@@ -34,12 +35,34 @@ All of them listen on this machine only. The phone reaches the shop and the issu
    PSP saw.
 8. Open http://localhost:8772 on this computer, press **Move to a new SIM now**, and pay again. The bank declines. **Undo** puts it back.
 
+9. Open http://localhost:8775 on this computer, tick two trustees and open the sealed copy of a payment. One alone can't.
+
 `make test` checks everything that doesn't need a phone.
+
+## Run it on the internet
+
+`make public` runs all of it, the issuer too, so that a phone anywhere can pay. No cable and no `make phone`.
+
+| Name | Who should reach it |
+|---|---|
+| `pay-shop.<domain>`, `pay-issuer.<domain>` | Anyone: the phone's browser and the wallet |
+| `pay-bank`, `pay-psp`, `pay-disputes`, `pay-phone` | Only you. Put a sign-in in front of them, such as Cloudflare Access: they have none of their own |
+
+- **A Cloudflare Tunnel** must send all six names to port 8774 on this machine. Set `PUBLIC_DOMAIN` for a domain other than `zkp.au`.
+- **Only the pages a visitor needs are served there.** The parts still listen on this machine alone, so nobody outside can ask the bank to
+  authorize something, or read what the PSP keeps.
+- **Port 8774 is also open to your local network,** where no sign-in applies. `PUBLIC_ADDRESS` limits it to one of this machine's addresses.
+- **The issuer signs with its own key,** made in `live-demo/.keys/` on first use. The key in its source is public, so anybody could forge
+  accounts signed with that one.
+- In the wallet's Settings, trust `https://pay-issuer.<domain>` and add an account from there. An account from the local issuer works only
+  with the local shop, and the other way round.
 
 ## Differences from the browser demo
 
 - The request carries the shop's certificate (`x5c`), an expiry, and the address it is really served from.
-- It asks for no escrow (EXT-4), because nothing yet tells a real wallet where to find the trustees' keys.
+- The trustees' keys for a dispute (EXT-4) come from the bank, in the account's type metadata. An account issued without them still pays,
+  with no sealed copy.
+- The PSP keeps the sealed copies, which it can't read, and doesn't pass them on to the bank.
 - The bank also checks who issued the account, its type and its expiry, and gets the issuer's key from the issuer.
 - Risk signals from the wallet are only what it really knows: the Android version and how its key is protected.
 - The bank gets one more signal itself, from the phone company. See below.
@@ -63,10 +86,13 @@ All of them listen on this machine only. The phone reaches the shop and the issu
 | 11 | Risk signals changed after the payer approved are refused |
 | 12 | A copied account is useless without the phone's key |
 | 13 | After a SIM swap the bank declines, and the shop isn't told why |
+| 14 | In a dispute, any two trustees can show what the payer approved |
+| 15 | No trustee can open a sealed copy alone, and neither can the PSP that keeps it |
+| 16 | A sealed copy can't be passed off as evidence of another payment |
 
 **Not proved here**
-- **Disputes (EXT-4).** Opening the escrow with two of three trustees works in `../wallet-demo/test/run.mjs`, but the real wallet doesn't
-  make an escrow.
+- **That a sealed copy is there and can be opened.** Nobody can check that when the payment is made: a dishonest shop or PSP could drop it,
+  and a changed wallet could seal nonsense. What does open is always what the payer signed.
 - **5 covers only what the payment itself carries.** A shop that asks for an address or email knows who that is, and a website can
   recognize a browser in other ways.
 - **That risk signals are true.** The wallet reports its own, so a changed wallet could lie. See issue #4.

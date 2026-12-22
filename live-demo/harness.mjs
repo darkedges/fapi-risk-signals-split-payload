@@ -2,6 +2,7 @@
 import * as P from "../wallet-demo/protocol.js";
 import { CUSTOMERS, startBank } from "./bank.mjs";
 import { startCarrier } from "./carrier.mjs";
+import { startDisputes } from "./disputes.mjs";
 import { serve } from "./lib.mjs";
 import { startPsp } from "./psp.mjs";
 import { startShop } from "./shop.mjs";
@@ -23,6 +24,8 @@ export async function startDemo() {
   carrier.url = await started(startCarrier({ port: 0, token: carrier.token, numbers: [PHONE] }));
   const bank = await started(startBank({ port: 0, issuer, carrier, keys }));
   const psp = await started(startPsp({ port: 0, banks: { "bank.example": bank } }));
+
+  const disputes = await started(startDisputes({ port: 0, psp, issuer, keys: keys.escrow }));
 
   // Between shop and PSP: records what passes, and changes it when a test says so.
   const wire = { forwards: [], out: (forward) => forward, back: (answer) => answer };
@@ -52,10 +55,10 @@ export async function startDemo() {
   const newOrder = async () => (await post(`${shop}/order`)).body;
 
   /** What a wallet sends for an order, and in `debug` what is inside it. */
-  async function answer(order, held, holder = keys.holder) {
+  async function answer(order, held, holder = keys.holder, opts = {}) {
     const metadata = P.scaTypeMetadata(keys);
     const parsed = await P.walletParseRequest(keys, order.digital.requests[0].data.request, shop, metadata);
-    const { dcApiResponse, debug } = await P.walletApprove({ ...keys, holder }, held ?? (await account()), metadata, parsed, AMR, { escrow: false });
+    const { dcApiResponse, debug } = await P.walletApprove({ ...keys, holder }, held ?? (await account()), metadata, parsed, AMR, opts);
     return { id: order.id, response: { protocol: "openid4vp-v1-signed", data: dcApiResponse }, debug, merchantKey: parsed.req.client_metadata.jwks.keys[0] };
   }
 
@@ -63,5 +66,5 @@ export async function startDemo() {
   const lastPayment = async () => (await (await fetch(`${bank}/payments`)).json())[0];
   const pretendSwap = (swapped) => post(`${carrier.url}/demo/swap`, { phoneNumber: PHONE, swapped });
   const stop = () => servers.forEach((server) => server.close());
-  return { keys, issuer, carrier, bank, psp, shop, wire, account, newOrder, answer, pay, lastPayment, pretendSwap, stop };
+  return { keys, issuer, carrier, bank, psp, disputes, shop, wire, account, newOrder, answer, pay, lastPayment, pretendSwap, stop };
 }

@@ -18,18 +18,29 @@ export async function importKey(jwk, use) {
 
 /** The bank's own keys: made once and kept, because an account in a phone names the encryption key it was issued with. */
 export async function bankKeys(file = join(here, ".keys", "bank.json")) {
-  let stored;
-  try { stored = JSON.parse(readFileSync(file, "utf8")); } catch (e) {
-    if (e.code !== "ENOENT") throw new Error(`Cannot read the bank's keys in ${file}`);
-    const id = crypto.randomUUID().slice(0, 8);
-    stored = {
-      enc: await P.exportPrivate(await P.newEncKey(`bank.example#enc-${id}`)),
-      authz: await P.exportPrivate(await P.newSigningKey(`bank.example#authz-${id}`)),
-    };
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(stored, null, 2) + "\n", { mode: 0o600 });
-  }
+  const stored = await keep(file, async (id) => ({
+    enc: await P.exportPrivate(await P.newEncKey(`bank.example#enc-${id}`)),
+    authz: await P.exportPrivate(await P.newSigningKey(`bank.example#authz-${id}`)),
+  }));
   return { bankEnc: await importKey(stored.enc, "enc"), bankAuthz: await importKey(stored.authz, "sig") };
+}
+
+/** Each dispute trustee's key, kept for the same reason. */
+export async function trusteeKeys(names, file = join(here, ".keys", "trustees.json")) {
+  const stored = await keep(file, async (id) => Object.fromEntries(await Promise.all(
+    names.map(async (name) => [name, await P.exportPrivate(await P.newEncKey(`${name}.example#escrow-${id}`))]))));
+  return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await importKey(stored[name], "enc")])));
+}
+
+/** What is in a private file, made on first use. */
+export async function keep(file, make) {
+  try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) {
+    if (e.code !== "ENOENT") throw new Error(`Cannot read the keys in ${file}`);
+  }
+  const made = await make(crypto.randomUUID().slice(0, 8));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(made, null, 2) + "\n", { mode: 0o600 });
+  return made;
 }
 
 /** A refusal with its own status and JSON body. */

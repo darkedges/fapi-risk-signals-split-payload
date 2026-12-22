@@ -10,9 +10,10 @@ export const CUSTOMERS = { acct_tok_9f2c1e: { phoneNumber: "+61491570156" } };
 
 /**
  * @param carrier  the phone company's SIM Swap API: `{ url, token }`
- * @param issuer  where the bank's payment accounts are issued: the only `iss` accepted, and where its public keys are
+ * @param issuer  where the bank's payment accounts are issued: the only `iss` accepted, as wallets see it
+ * @param issuerKeys  where this machine reaches the issuer for its public keys, if that is another address
  */
-export async function startBank({ port, issuer, carrier, keys }) {
+export async function startBank({ port, issuer, issuerKeys = issuer, carrier, keys }) {
   const { bankEnc, bankAuthz } = keys ?? (await bankKeys());
   const vct = `${issuer}/vct/PaymentAccount`;
   const merchantRegistry = { [P.IDS.payeeId]: P.IDS.merchantClientId };
@@ -22,8 +23,8 @@ export async function startBank({ port, issuer, carrier, keys }) {
   // Fetched for each payment: the issuer may have restarted with another key.
   async function issuerKey(kid) {
     let jwks;
-    try { jwks = await (await fetch(`${issuer}/jwks`, { signal: AbortSignal.timeout(5000) })).json(); } catch {
-      throw new Error(`the bank cannot reach its issuer at ${issuer}`);
+    try { jwks = await (await fetch(`${issuerKeys}/jwks`, { signal: AbortSignal.timeout(5000) })).json(); } catch {
+      throw new Error(`the bank cannot reach its issuer at ${issuerKeys}`);
     }
     const jwk = jwks.keys.find((k) => k.kid === kid && k.kty === "EC" && k.crv === "P-256");
     if (!jwk) throw new Error("the account was not signed by this bank's issuer");
