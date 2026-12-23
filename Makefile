@@ -1,5 +1,5 @@
 # The live demo: a real wallet on a phone pays in Chrome. See live-demo/README.md.
-.PHONY: help issuer phone shop public prove test video-tools video-voice video-refusal video-stage video-film video
+.PHONY: help issuer phone shop public prove test video-tools video-voice video-refusal video-stage video-film video video-protect-voice video-protect-payments video-protect-swap video-protect
 
 # The domain of the public names, pay-shop.<domain> and so on.
 PUBLIC_DOMAIN ?= zkp.au
@@ -43,6 +43,18 @@ video-tools:
 
 video-voice:
 	docker run --rm --network none -e HF_HUB_OFFLINE=1 -v "$(CURDIR)/$(VIDEO):/demo:ro" -v "$(CURDIR)/$(VIDEO)/out/voice:/voice" -v $(VOICE_MODELS):/cache --entrypoint python $(VOICE_IMAGE) /demo/narrate.py /demo/script.json /voice
+
+video-protect-voice:
+	docker run --rm --network none -e HF_HUB_OFFLINE=1 -v "$(CURDIR)/$(VIDEO):/demo:ro" -v "$(CURDIR)/$(VIDEO)/out/protect/voice:/voice" -v $(VOICE_MODELS):/cache --entrypoint python $(VOICE_IMAGE) /demo/narrate.py /demo/script-protect.json /voice
+
+video-protect-payments:
+	node $(VIDEO)/film-protect.mjs payments
+
+video-protect-swap:
+	node $(VIDEO)/film-protect.mjs swap
+
+video-protect:
+	node $(VIDEO)/assemble.mjs protect
 
 video-refusal:
 	node $(VIDEO)/film-phone.mjs add
