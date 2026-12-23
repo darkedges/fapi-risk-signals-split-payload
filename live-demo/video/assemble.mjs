@@ -56,7 +56,7 @@ const SHOTS = { payment: {
   account: { desk: ["account-before", "account-refused", "account-reason"], window: "Adding a payment account", at: [0.45, 0.8] },
   signin: { desk: ["signin"], window: "Another site", zoom: 1.7 },
   waiting: { desk: ["waiting"], window: "Another site", zoom: 1.7 },
-  clear: { desk: ["clear-before", "clear-ask", "clear-after"], window: "AuthStack, for the bank’s staff", at: [0.3, 0.6], note: "The real screen, with a made-up customer." },
+  clear: { desk: ["clear-before", "clear-ask", "clear-after"], window: "Risk service, for the bank’s staff", at: [0.3, 0.6], note: "A working screen, with a made-up customer." },
   approved: { desk: ["approved"], window: "Example Bank" },
   close: { cards: ["close"] },
 } }[film];
@@ -103,13 +103,13 @@ const box = (x, y, title, who, on, tone) => `<div style="position:absolute;left:
 const line = (x, y, w, h) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:#46616e"></div>`;
 const remember = (step) => `<body class="ground"><h1 style="position:absolute;left:120px;top:110px;width:1600px">Reported once, counted everywhere</h1>
 ${line(600, 398, 120, 4)}${line(1200, 398, 120, 4)}${line(1558, 500, 4, 90)}${line(360, 590, 1202, 4)}${[360, 960, 1558].map((x) => line(x, 590, 4, 90)).join("")}
-${box(120, 300, "A SIM has changed", "Phone company", true, "#f2b84b")}${box(720, 300, "Passes on who, what and when", "Bank", true, "#f2b84b")}${box(1320, 300, "Remembers it for 7 days", "AuthStack", step >= 2, "#7fc8b4")}
+${box(120, 300, "A SIM has changed", "Phone company", true, "#f2b84b")}${box(720, 300, "Passes on who, what and when", "Bank", true, "#f2b84b")}${box(1320, 300, "Remembers it for 7 days", "Risk service", step >= 2, "#7fc8b4")}
 ${box(120, 680, "HIGH risk", "A payment", step >= 3, "#dfe7ea")}${box(720, 680, "HIGH risk", "A new account", step >= 3, "#dfe7ea")}${box(1320, 680, "HIGH risk, with a password only", "A sign-in", step >= 3, "#dfe7ea")}</body>`;
 const CARDS = film === "protect" ? {
   title: () => plain("One SIM swap, remembered everywhere", ["Our first video: a swap stops a payment", "This one: the same swap counts everywhere"]),
   why: () => plain("With your number, a thief could", ["Get your calls and texts", "Try to pay", "Add your bank account to their own phone", "Sign in as you somewhere else"]),
   "remember-1": () => remember(1), "remember-2": () => remember(2), "remember-3": () => remember(3),
-  close: () => plain("One swap, reported once", ["A payment: declined", "A new account: refused", "A sign-in: a password isn’t enough", "A demonstration, with an emulator of PingOne Protect. No real money moves."]),
+  close: () => plain("One swap, reported once", ["A payment: declined", "A new account: refused", "A sign-in: a password isn’t enough", "A demonstration, with stand-in services. No real money moves."]),
 } : {
   title: () => plain("Pay with one fingerprint", ["The shop learns where to deliver", "The bank learns who is paying", "Neither sees the other’s part"]),
   close: () => plain("Each side sees only its own part", ["One fingerprint approves one payment", "A SIM swap stops the next payment", "No one can open the evidence alone", "A demonstration. No real money moves."]),

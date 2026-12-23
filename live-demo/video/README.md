@@ -55,4 +55,5 @@ an email address blurred.
 
 **What isn't real in it:** the phone's screens come from the first video, where the bank's own rule declined the payment. The bank's page
 shows a payment that Protect scored, from a real phone. Protect is an emulator, and the phone company is a stand-in.
-The console's customer is made up.
+The console's customer is made up. The video names no products: "the risk service" is AuthStack with the Protect
+emulator, and the pages are filmed with that name in place of theirs.

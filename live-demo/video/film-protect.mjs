@@ -24,12 +24,18 @@ async function quiet(action) {
   const page = await (await browser.newContext({ viewport: { width: 800, height: 590 }, deviceScaleFactor: 2 })).newPage();
   try { await action(page, async (name) => { await page.waitForTimeout(150); await page.screenshot({ path: join(out, `${name}.png`) }); console.log(`  ${name}`); }); } finally { await browser.close(); }
 }
+/** The video names no products, so the pages are shown without them. */
+const unnamed = (page) => page.evaluate(() => {
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) words.currentNode.data = words.currentNode.data.replace(/PingOne Protect|\bProtect\b/g, "the risk service");
+});
 const newest = (page, title) => page.locator("section", { has: page.locator("h2", { hasText: title }) }).first();
 async function bankSays(page, shoot, name, title) {
   await page.goto(BANK);
   const section = newest(page, title);
   await section.waitFor({ timeout: 5000 });
   await point(section, '"from the phone company"', '"from PingOne Protect"');
+  await unnamed(page);
   await page.addStyleTag({ content: "body{zoom:.9}pre{white-space:pre-wrap}" });
   await section.locator("h2").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 16));
   await shoot(name);
@@ -64,7 +70,10 @@ async function person(url, what, moments) {
 }
 
 const steps = {
+  /** The bank's page again, for payments and accounts it has already decided. */
   payments: () => quiet(async (page, shoot) => {
+    await page.goto(BANK);
+    if (await newest(page, "A new payment account: refused").count()) await bankSays(page, shoot, "account-reason", "A new payment account: refused");
     await bankSays(page, shoot, "reason", ": declined");
     await bankSays(page, shoot, "approved", ": approved");
   }),
@@ -118,6 +127,7 @@ const steps = {
       const shoot = async (name) => { await page.waitForTimeout(300); await section.screenshot({ path: join(out, `${name}.png`) }); console.log(`  ${name}`); };
       await section.getByText("Raising risk").waitFor({ timeout: 20_000 });
       await page.addStyleTag({ content: "[data-testid=protect-user-events]{width:800px;min-height:590px;padding:16px 32px}[data-testid=protect-user-events] form{display:none!important}" }); // the form reports a swap by hand
+      await unnamed(page);
       await shoot("clear-before");
       await section.getByRole("button", { name: "Clear", exact: true }).click(); await shoot("clear-ask");
       await section.getByRole("button", { name: "Yes, clear it" }).click();
