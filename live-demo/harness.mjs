@@ -15,14 +15,15 @@ export const post = async (url, body) => {
   return { ok: response.ok, body: await response.json() };
 };
 
-export async function startDemo() {
+/** @param protect  a stand-in for AuthStack's PingOne Protect API, given to the bank */
+export async function startDemo({ protect } = {}) {
   const servers = [];
   const started = async (server) => { servers.push(await server); return `http://localhost:${servers.at(-1).address().port}`; };
   const keys = await P.setupParties();
   const issuer = await started(serve(0, { "GET /jwks": () => ({ keys: [keys.bankIssuer.jwk] }) }));
   const carrier = { token: "carrier-token" };
   carrier.url = await started(startCarrier({ port: 0, token: carrier.token, numbers: [PHONE] }));
-  const bank = await started(startBank({ port: 0, issuer, carrier, keys }));
+  const bank = await started(startBank({ port: 0, issuer, carrier, keys, protect }));
   const psp = await started(startPsp({ port: 0, banks: { "bank.example": bank } }));
 
   const disputes = await started(startDisputes({ port: 0, psp, issuer, keys: keys.escrow }));

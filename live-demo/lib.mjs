@@ -51,6 +51,11 @@ export class HttpError extends Error {
   }
 }
 
+/** An answer with a status of its own. */
+export class Reply {
+  constructor(status, body) { Object.assign(this, { status, body }); }
+}
+
 /** Serves `routes` ("GET /path") on this machine only. A handler returns an object for JSON, or a string for HTML. */
 export function serve(port, routes) {
   const server = createServer(async (req, res) => {
@@ -68,7 +73,8 @@ export function serve(port, routes) {
         chunks.push(chunk);
       }
       const result = await handler(size ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined, req);
-      if (typeof result === "string") send(200, "text/html; charset=utf-8", result);
+      if (result instanceof Reply) send(result.status, "application/json", result.body && JSON.stringify(result.body));
+      else if (typeof result === "string") send(200, "text/html; charset=utf-8", result);
       else send(200, "application/json", JSON.stringify(result));
     } catch (e) {
       console.log("refused:", e.message);

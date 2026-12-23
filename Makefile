@@ -31,7 +31,7 @@ prove:
 
 test:
 	node wallet-demo/test/run.mjs
-	node --test live-demo/live.test.mjs live-demo/use-cases.test.mjs
+	node --test live-demo/live.test.mjs live-demo/use-cases.test.mjs live-demo/protect.test.mjs
 
 # The demo video. See live-demo/video/README.md for the order.
 VOICE_IMAGE ?= risk-e-onboarding-showcase-tools-voiceover:latest

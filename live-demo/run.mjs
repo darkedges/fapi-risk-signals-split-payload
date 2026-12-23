@@ -8,6 +8,7 @@ import { bankKeys, here, keep, trusteeKeys } from "./lib.mjs";
 import { CUSTOMERS, startBank } from "./bank.mjs";
 import { startCarrier } from "./carrier.mjs";
 import { TRUSTEES, startDisputes } from "./disputes.mjs";
+import { protectSettings } from "./protect.mjs";
 import { startPsp } from "./psp.mjs";
 import { PUBLIC_ROUTES, startPublic } from "./public.mjs";
 import { startShop } from "./shop.mjs";
@@ -41,7 +42,9 @@ async function startShopAndBank(domain) {
   const psp = `http://localhost:${PSP_PORT}`;
   const carrier = { url: `http://localhost:${CARRIER_PORT}`, token: crypto.randomUUID() };
   await startCarrier({ port: CARRIER_PORT, token: carrier.token, numbers: Object.values(CUSTOMERS).map((c) => c.phoneNumber) });
-  await startBank({ port: BANK_PORT, issuer, issuerKeys: issuerHere, carrier });
+  const protect = protectSettings(env);
+  await startBank({ port: BANK_PORT, issuer, issuerKeys: issuerHere, carrier, protect });
+  console.log(protect ? `PingOne Protect scores payments and new accounts, in environment ${protect.environmentId}` : "PingOne Protect is not set up, so the bank uses its own SIM swap rule");
   await startPsp({ port: PSP_PORT, banks: { "bank.example": bank } });
   await startDisputes({ port: DISPUTES_PORT, psp, issuer: issuerHere, keys: await trusteeKeys(TRUSTEES) });
   await startShop({ port: SHOP_PORT, origin: address("shop", SHOP_PORT, domain), psp, bank, issuer, merchant: JSON.parse(readFileSync(file, "utf8")) });
@@ -68,6 +71,8 @@ async function startIssuer(domain) {
     stdio: "inherit",
     env: {
       ...env,
+      PROTECT_KEY: undefined, // the bank's alone
+      PAYMENT_ACCOUNT_CHECK_URL: `http://localhost:${BANK_PORT}/accounts/check`,
       PAYMENT_ANDROID_APPS: `com.darkedges.oid4vci.wallet=${digest}`,
       PAYMENT_BANK_ENCRYPTION_JWK: JSON.stringify({ ...bankEnc.jwk, use: "enc", alg: "ECDH-ES" }),
       PAYMENT_ESCROW_TRUSTEES: JSON.stringify(Object.fromEntries(trustees)),
