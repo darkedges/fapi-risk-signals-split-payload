@@ -32,3 +32,28 @@ The video says each of these.
 
 The payments themselves are real runs of the demo: the shop, the PSP and the bank check them as they would any other.
 Pages are shown from this machine, because their public names are behind a sign-in. The yellow highlighting is added.
+
+## The second video: one SIM swap, everywhere
+
+`script-protect.json` shows what changes when the bank leaves the decision to PingOne Protect: one swap, reported once, declines a payment,
+refuses a new payment account, and makes a sign-in need more than a password. It makes `out/protect-demo.mp4`.
+
+You also need the first video's clips in `out/clips`, `make public` running with the Protect settings in `../README.md`, a person who can sign in
+at a site whose sign-in is scored in the same environment, and somebody who may clear a SIM swap in the AuthStack console.
+
+1. `make video-protect-voice`.
+2. Pay on a real phone after a swap, so that it is declined. Clear the swap in the console, not at the phone company, and pay again.
+   Then `make video-protect-payments` takes a picture of each, from the bank's page. The bank forgets them when it stops.
+3. Set `SIGN_IN_URL` to the site and run `make video-protect-swap`. **It really moves the customer's SIM.** It opens a window to sign in at the
+   site. Afterwards, clear the swap in the console yourself, in any browser.
+4. Set `CONSOLE_URL` to the environment's Protect page and run `make video-protect-console`. It needs no sign-in: it shows the console's own page
+   with a made-up customer, and answers every API call itself.
+5. `make video-protect`.
+
+Nothing typed in the sign-in window is read or kept. Pictures are taken only at the steps the video shows, with filled boxes and anything like
+an email address blurred.
+
+**What isn't real in it:** the phone's screens come from the first video, where the bank's own rule declined the payment. The bank's page
+shows a payment that Protect scored, from a real phone. Protect is an emulator, and the phone company is a stand-in.
+The console's customer is made up. The video names no products: "the risk service" is AuthStack with the Protect
+emulator, and the pages are filmed with that name in place of theirs.

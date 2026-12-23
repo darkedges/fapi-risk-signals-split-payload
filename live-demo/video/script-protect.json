@@ -1,0 +1,23 @@
+{
+  "title": "One SIM swap, remembered everywhere",
+  "voice": "bf_emma",
+  "language": "b",
+  "speed": 1.05,
+  "pause": 0.3,
+  "section_pause": 1,
+  "cues": [
+    { "id": "title", "text": "In our first video, a SIM swap stopped a payment. But a stolen phone number puts more than payments at risk. This time, one swap is remembered, and it counts everywhere." },
+    { "id": "why", "text": "Whoever has the customer's number gets their calls and texts. A thief could try to pay, add the bank account to a phone of their own, or sign in somewhere else." },
+    { "id": "swap", "heading": "1. The number moves", "text": "So let's move the number to a new SIM. This phone company is a stand-in. It tells the bank straight away." },
+    { "id": "remember", "text": "The bank passes on who it was, what happened, and when. Never the phone number. For seven days, a shared risk service counts that against whatever this customer does." },
+    { "id": "pay", "heading": "2. A payment", "points": ["Same phone, same fingerprint", "Phone screens from our first video"], "text": "First, a payment. It looks perfect. The right phone, and the right fingerprint." },
+    { "id": "declined", "heading": "2. A payment", "points": ["Declined", "The shop isn't told why"], "text": "Declined. The shop isn't told why." },
+    { "id": "reason", "heading": "2. A payment", "text": "The bank knows. This payment came from a real phone, and the score was high, because the SIM changed." },
+    { "id": "account", "heading": "3. A new payment account", "text": "Next, adding the account to another phone. That would give a thief a key that can pay. So the bank refuses, before anything is offered." },
+    { "id": "signin", "heading": "4. Signing in", "text": "Last, signing in to another site, with the same protection. It has never heard from the phone company. On a normal day, the password is enough." },
+    { "id": "waiting", "heading": "4. Signing in", "text": "Not today. The customer must also approve in their authenticator app. A code by text could go straight to the thief." },
+    { "id": "clear", "heading": "5. Back to normal", "text": "How does it end? Staff check who the customer is, without a call or a text, and then clear it. Otherwise, it runs out after seven days." },
+    { "id": "approved", "heading": "5. Back to normal", "text": "The next payment is approved, even though the phone company still reports a new SIM. Somebody checked." },
+    { "id": "close", "text": "One swap, reported once. A payment, a new account and a sign-in, all protected. This is a demonstration, with stand-in services, and no real money moves." }
+  ]
+}
