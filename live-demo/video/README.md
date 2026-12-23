@@ -44,13 +44,15 @@ at a site whose sign-in is scored in the same environment, and somebody who may 
 1. `make video-protect-voice`.
 2. Pay on a real phone after a swap, so that it is declined. Clear the swap in the console, not at the phone company, and pay again.
    Then `make video-protect-payments` takes a picture of each, from the bank's page. The bank forgets them when it stops.
-3. Set `SIGN_IN_URL` to the site and `CONSOLE_URL` to the environment's Protect page, and run `make video-protect-swap`. **It really moves the
-   customer's SIM.** It opens a window to sign in at the site, and then one for the console, where you clear the swap. If it stops
-   half way, clear the swap yourself.
-4. `make video-protect`.
+3. Set `SIGN_IN_URL` to the site and run `make video-protect-swap`. **It really moves the customer's SIM.** It opens a window to sign in at the
+   site. Afterwards, clear the swap in the console yourself, in any browser.
+4. Set `CONSOLE_URL` to the environment's Protect page and run `make video-protect-console`. It needs no sign-in: it shows the console's own page
+   with a made-up customer, and answers every API call itself.
+5. `make video-protect`.
 
-Nothing typed in those windows is read or kept. Pictures are taken only at the steps the video shows, with every box and anything like an email
-address blurred.
+Nothing typed in the sign-in window is read or kept. Pictures are taken only at the steps the video shows, with filled boxes and anything like
+an email address blurred.
 
 **What isn't real in it:** the phone's screens come from the first video, where the bank's own rule declined the payment. The bank's page
 shows a payment that Protect scored, from a real phone. Protect is an emulator, and the phone company is a stand-in.
+The console's customer is made up.

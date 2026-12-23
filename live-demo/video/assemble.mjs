@@ -50,13 +50,13 @@ const SHOTS = { payment: {
   why: { cards: ["why"] },
   swap: { desk: ["sim-before", "sim-after"], window: "Example Mobile, a stand-in phone company", at: [0.4] },
   remember: { cards: ["remember-1", "remember-2", "remember-3"], at: [0.3, 0.55] },
-  pay: { clip: "declined", from: declined.sheet1 - 0.5, to: declined.review + 1.5 },
+  pay: { clip: "declined", from: declined.review, to: declined.review + 4.5 },
   declined: { clip: "declined", from: declined.outcome, to: declined.end },
   reason: { desk: ["reason"], window: "Example Bank" },
   account: { desk: ["account-before", "account-refused", "account-reason"], window: "Adding a payment account", at: [0.45, 0.8] },
-  signin: { desk: ["signin"], window: "Another site" },
-  waiting: { desk: ["waiting"], window: "Another site" },
-  clear: { desk: ["clear-before", "clear-ask", "clear-after"], window: "AuthStack, for the bank’s staff", at: [0.3, 0.6] },
+  signin: { desk: ["signin"], window: "Another site", zoom: 1.7 },
+  waiting: { desk: ["waiting"], window: "Another site", zoom: 1.7 },
+  clear: { desk: ["clear-before", "clear-ask", "clear-after"], window: "AuthStack, for the bank’s staff", at: [0.3, 0.6], note: "The real screen, with a made-up customer." },
   approved: { desk: ["approved"], window: "Example Bank" },
   close: { cards: ["close"] },
 } }[film];
@@ -84,8 +84,8 @@ ${words(cue, 940)}</body>`;
 
 const deskFrame = (cue, shot, picture) => `<body class="ground">${words(cue, 430)}
 <div style="position:absolute;left:600px;top:70px;width:1200px;height:940px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 0 0 2px #46616e">
-<div style="height:55px;background:#dfe7ea;color:#33454f;font-size:23px;line-height:55px;padding-left:26px">${esc(shot.window)}</div>
-<img src="${pathToFileURL(join(made, "desk", `${picture}.png`))}" style="display:block;width:1200px"></div>
+<div style="height:55px;background:#dfe7ea;color:#33454f;font-size:23px;line-height:55px;padding-left:26px;position:relative;z-index:1">${esc(shot.window)}</div>
+<img src="${pathToFileURL(join(made, "desk", `${picture}.png`))}" style="display:block;width:1200px${shot.zoom ? `;transform:scale(${shot.zoom})` : ""}"></div>
 ${shot.note ? `<p style="position:absolute;left:120px;bottom:80px;width:430px;font-size:24px;line-height:1.4;color:#c6d5dc">${esc(shot.note)}</p>` : ""}</body>`;
 
 const envelope = (x, title, who, on, tone) => `<div style="position:absolute;left:${x}px;top:560px;width:480px;height:320px;border-radius:18px;padding:36px;background:${on ? tone : "#1a3948"};color:${on ? "#0f2733" : "#8aa3ae"}">

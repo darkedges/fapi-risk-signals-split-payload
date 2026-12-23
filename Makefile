@@ -1,5 +1,5 @@
 # The live demo: a real wallet on a phone pays in Chrome. See live-demo/README.md.
-.PHONY: help issuer phone shop public prove test video-tools video-voice video-refusal video-stage video-film video video-protect-voice video-protect-payments video-protect-swap video-protect
+.PHONY: help issuer phone shop public prove test video-tools video-voice video-refusal video-stage video-film video video-protect-voice video-protect-payments video-protect-swap video-protect-console video-protect
 
 # The domain of the public names, pay-shop.<domain> and so on.
 PUBLIC_DOMAIN ?= zkp.au
@@ -52,6 +52,9 @@ video-protect-payments:
 
 video-protect-swap:
 	node $(VIDEO)/film-protect.mjs swap
+
+video-protect-console:
+	node $(VIDEO)/film-protect.mjs console
 
 video-protect:
 	node $(VIDEO)/assemble.mjs protect
